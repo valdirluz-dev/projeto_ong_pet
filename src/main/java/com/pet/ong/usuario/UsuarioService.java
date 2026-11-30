@@ -1,12 +1,20 @@
 
 package com.pet.ong.usuario;
 
+import com.pet.ong.config.JwtService;
 import com.pet.ong.usuario.dto.CadastroUsuarioRequest;
+import com.pet.ong.usuario.dto.LoginResponse;
 import com.pet.ong.usuario.dto.UsuarioResponse;
+import com.pet.ong.usuario.exception.CodigoConviteInvalidoException;
+import com.pet.ong.usuario.exception.CodigoConviteObrigatorioException;
+import com.pet.ong.usuario.exception.EmailJaCadastradoException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.pet.ong.usuario.dto.LoginRequest;
+import com.pet.ong.usuario.exception.CredenciaisInvalidasException;
 
 import java.util.Locale;
 
@@ -15,15 +23,18 @@ public class UsuarioService {
 
     private final UsuarioRepository usuarioRepository;
     private final PasswordEncoder passwordEncoder;
+    private final JwtService jwtService;
     private final String codigoConviteGestor;
 
     public UsuarioService(
             UsuarioRepository usuarioRepository,
             PasswordEncoder passwordEncoder,
+            JwtService jwtService,
             @Value("${ongpet.gestor-invite-code:}") String codigoConviteGestor
     ) {
         this.usuarioRepository = usuarioRepository;
         this.passwordEncoder = passwordEncoder;
+        this.jwtService = jwtService;
         this.codigoConviteGestor = codigoConviteGestor;
     }
 
@@ -62,6 +73,36 @@ public class UsuarioService {
                 usuarioSalvo.getNome(),
                 usuarioSalvo.getEmail(),
                 usuarioSalvo.getPerfil()
+        );
+    }
+
+    @Transactional(readOnly = true)
+    public LoginResponse autenticar(LoginRequest request) {
+        String email = request.getEmail().trim().toLowerCase();
+
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(CredenciaisInvalidasException::new);
+
+        if (!passwordEncoder.matches(request.getSenha(), usuario.getSenhaHash())) {
+            throw new CredenciaisInvalidasException();
+        }
+
+        String accessToken = jwtService.gerarAccessToken(usuario);
+        String refreshToken = jwtService.gerarRefreshToken(usuario);
+
+        UsuarioResponse usuarioResponse = new UsuarioResponse(
+                usuario.getId(),
+                usuario.getNome(),
+                usuario.getEmail(),
+                usuario.getPerfil()
+        );
+
+        return new LoginResponse(
+                accessToken,
+                refreshToken,
+                "Bearer",
+                1800,
+                usuarioResponse
         );
     }
 

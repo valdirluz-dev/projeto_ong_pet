@@ -1,4 +1,4 @@
-package com.pet.ong.usuario;
+package com.pet.ong.usuario.exception;
 
 public class CodigoConviteInvalidoException extends RuntimeException {
 

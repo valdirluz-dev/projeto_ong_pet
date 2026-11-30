@@ -3,6 +3,9 @@ package com.pet.ong.usuario;
 
 import com.pet.ong.usuario.dto.CadastroUsuarioRequest;
 import com.pet.ong.usuario.dto.UsuarioResponse;
+import com.pet.ong.usuario.exception.CodigoConviteInvalidoException;
+import com.pet.ong.usuario.exception.CodigoConviteObrigatorioException;
+import com.pet.ong.usuario.exception.EmailJaCadastradoException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -10,6 +13,13 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.password.PasswordEncoder;
+
+import com.pet.ong.config.JwtService;
+import com.pet.ong.usuario.dto.LoginRequest;
+import com.pet.ong.usuario.dto.LoginResponse;
+import com.pet.ong.usuario.exception.CredenciaisInvalidasException;
+import java.util.Optional;
+import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -23,6 +33,9 @@ class UsuarioServiceTest {
     @Mock
     private PasswordEncoder passwordEncoder;
 
+    @Mock
+    private JwtService jwtService;
+
     private UsuarioService usuarioService;
 
     private static final String CODIGO_CONVITE = "convite-secreto-teste";
@@ -32,6 +45,7 @@ class UsuarioServiceTest {
         usuarioService = new UsuarioService(
                 usuarioRepository,
                 passwordEncoder,
+                jwtService,
                 CODIGO_CONVITE
         );
     }
@@ -250,6 +264,103 @@ class UsuarioServiceTest {
         verify(usuarioRepository, never()).save(any());
     }
 
+    @Test
+    void deveRealizarLoginComSucesso() {
+
+        Usuario usuario = criarUsuario(
+                "Maria Silva",
+                "maria@email.com",
+                "hash-senha",
+                PerfilUsuario.APOIADOR
+        );
+
+        LoginRequest request = new LoginRequest(
+                "  MARIA@EMAIL.COM ",
+                "Senha123!"
+        );
+
+        when(usuarioRepository.findByEmail("maria@email.com"))
+                .thenReturn(Optional.of(usuario));
+
+        when(passwordEncoder.matches("Senha123!", "hash-senha"))
+                .thenReturn(true);
+
+        when(jwtService.gerarAccessToken(usuario))
+                .thenReturn("access-token-teste");
+
+        when(jwtService.gerarRefreshToken(usuario))
+                .thenReturn("refresh-token-teste");
+
+        LoginResponse response = usuarioService.autenticar(request);
+
+        assertNotNull(response);
+        assertEquals("access-token-teste", response.getAccessToken());
+        assertEquals("refresh-token-teste", response.getRefreshToken());
+        assertEquals("Bearer", response.getTokenType());
+        assertEquals(1800, response.getExpiresIn());
+
+        assertNotNull(response.getUsuario());
+        assertEquals("Maria Silva", response.getUsuario().getNome());
+        assertEquals("maria@email.com", response.getUsuario().getEmail());
+        assertEquals(PerfilUsuario.APOIADOR, response.getUsuario().getPerfil());
+
+        verify(jwtService).gerarAccessToken(usuario);
+        verify(jwtService).gerarRefreshToken(usuario);
+    }
+
+    @Test
+    void deveRejeitarLoginComEmailInexistente() {
+
+        LoginRequest request = new LoginRequest(
+                "inexistente@email.com",
+                "Senha123!"
+        );
+
+        when(usuarioRepository.findByEmail("inexistente@email.com"))
+                .thenReturn(Optional.empty());
+
+        assertThrows(
+                CredenciaisInvalidasException.class,
+                () -> usuarioService.autenticar(request)
+        );
+
+        verify(passwordEncoder, never()).matches(anyString(), anyString());
+        verify(jwtService, never()).gerarAccessToken(any());
+        verify(jwtService, never()).gerarRefreshToken(any());
+    }
+
+    @Test
+    void deveRejeitarLoginComSenhaIncorreta() {
+
+        Usuario usuario = criarUsuario(
+                "Maria Silva",
+                "maria@email.com",
+                "hash-senha",
+                PerfilUsuario.APOIADOR
+        );
+
+        LoginRequest request = new LoginRequest(
+                "maria@email.com",
+                "senha-errada"
+        );
+
+        when(usuarioRepository.findByEmail("maria@email.com"))
+                .thenReturn(Optional.of(usuario));
+
+        when(passwordEncoder.matches("senha-errada", "hash-senha"))
+                .thenReturn(false);
+
+        assertThrows(
+                CredenciaisInvalidasException.class,
+                () -> usuarioService.autenticar(request)
+        );
+
+        verify(jwtService, never()).gerarAccessToken(any());
+        verify(jwtService, never()).gerarRefreshToken(any());
+    }
+
+
+
     // Método auxiliar para evitar repetição nos testes
 
     private CadastroUsuarioRequest criarRequest(
@@ -266,5 +377,19 @@ class UsuarioServiceTest {
                 perfil,
                 codigoConvite
         );
+    }
+
+    private Usuario criarUsuario(
+            String nome,
+            String email,
+            String senhaHash,
+            PerfilUsuario perfil
+    ) {
+        Usuario usuario = new Usuario();
+        usuario.setNome(nome);
+        usuario.setEmail(email);
+        usuario.setSenhaHash(senhaHash);
+        usuario.setPerfil(perfil);
+        return usuario;
     }
 }
