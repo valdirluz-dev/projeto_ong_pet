@@ -12,6 +12,9 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.pet.ong.usuario.dto.RefreshTokenRequest;
+import com.pet.ong.usuario.dto.RefreshTokenResponse;
+import com.pet.ong.usuario.exception.RefreshTokenInvalidoException;
 
 import com.pet.ong.usuario.dto.LoginRequest;
 import com.pet.ong.usuario.exception.CredenciaisInvalidasException;
@@ -78,7 +81,9 @@ public class UsuarioService {
 
     @Transactional(readOnly = true)
     public LoginResponse autenticar(LoginRequest request) {
-        String email = request.getEmail().trim().toLowerCase();
+        String email = request.getEmail()
+                .trim()
+                .toLowerCase(Locale.ROOT);
 
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(CredenciaisInvalidasException::new);
@@ -104,6 +109,30 @@ public class UsuarioService {
                 1800,
                 usuarioResponse
         );
+    }
+
+    @Transactional(readOnly = true)
+    public RefreshTokenResponse renovarAccessToken(RefreshTokenRequest request) {
+
+        String refreshToken = request.getRefreshToken();
+
+        // 1. Valida assinatura, expiração e tipo do token
+        if (!jwtService.refreshTokenValido(refreshToken)) {
+            throw new RefreshTokenInvalidoException();
+        }
+
+        // 2. Extrai o e-mail do usuário
+        String email = jwtService.extrairEmail(refreshToken);
+
+        // 3. Busca o usuário no banco
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(RefreshTokenInvalidoException::new);
+
+        // 4. Gera somente um novo access token
+        String novoAccessToken = jwtService.gerarAccessToken(usuario);
+
+        // 5. Retorna o novo access token
+        return new RefreshTokenResponse(novoAccessToken);
     }
 
     private void validarPerfilEConvite(CadastroUsuarioRequest request) {

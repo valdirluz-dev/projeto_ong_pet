@@ -12,6 +12,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import com.pet.ong.usuario.dto.LoginRequest;
 import com.pet.ong.usuario.dto.LoginResponse;
+import com.pet.ong.usuario.dto.RefreshTokenRequest;
+import com.pet.ong.usuario.dto.RefreshTokenResponse;
 
 @RestController
 @RequestMapping("/v1/auth")
@@ -39,6 +41,15 @@ public class UsuarioController {
             @Valid @RequestBody LoginRequest request
     ) {
         LoginResponse response = usuarioService.autenticar(request);
+        return ResponseEntity.ok(response);
+    }
+
+    @PostMapping("/refresh")
+    public ResponseEntity<RefreshTokenResponse> renovarToken(
+            @Valid @RequestBody RefreshTokenRequest request) {
+
+        RefreshTokenResponse response = usuarioService.renovarAccessToken(request);
+
         return ResponseEntity.ok(response);
     }
 

@@ -1,6 +1,7 @@
 package com.pet.ong.config;
 
 import com.pet.ong.usuario.Usuario;
+import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import org.springframework.beans.factory.annotation.Value;
@@ -52,5 +53,41 @@ public class JwtService {
                 .expiration(new Date(agora.getTime() + refreshTokenExpiration))
                 .signWith(secretKey)
                 .compact();
+    }
+
+    public Claims extrairClaims(String token) {
+        return Jwts.parser()
+                .verifyWith(secretKey)
+                .build()
+                .parseSignedClaims(token)
+                .getPayload();
+    }
+
+    public String extrairEmail(String token) {
+        return extrairClaims(token).getSubject();
+    }
+
+    public String extrairTipoToken(String token) {
+        return extrairClaims(token).get("tipo", String.class);
+    }
+
+    public boolean tokenValido(String token) {
+        try {
+            extrairClaims(token);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    public boolean refreshTokenValido(String token) {
+        try {
+            Claims claims = extrairClaims(token);
+
+            return "refresh".equals(claims.get("tipo", String.class));
+
+        } catch (Exception e) {
+            return false;
+        }
     }
 }
