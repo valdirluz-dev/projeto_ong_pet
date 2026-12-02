@@ -1,5 +1,9 @@
 HELP.md
+!backend/HELP.md
 target/
+backend/target/
+frontend/.next/
+frontend/node_modules/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
@@ -35,3 +39,4 @@ build/
 ### Uploads locais ###
 uploads/
 .env
+.env*.local

@@ -1,6 +1,14 @@
-# Ong Pet — API REST
+# Ong Pet — Plataforma de gestão para ONGs
 
-API REST centralizada para gestão de ONGs de proteção animal. O projeto busca substituir planilhas manuais por um sistema que organize o cadastro de usuários, animais, itens de doação, doações e solicitações de adoção.
+Monorepo para gestão de ONGs de proteção animal, com API REST em Spring Boot e aplicação web em Next.js.
+
+## Estrutura
+
+- `backend/` — API Spring Boot, migrations Flyway e testes.
+- `frontend/` — aplicação web Next.js.
+- `docs/` — documentação consolidada e materiais de apresentação.
+- `infra/` — recursos de infraestrutura.
+- `.github/workflows/` — automações do GitHub Actions.
 
 ## Tecnologias
 
@@ -125,9 +133,12 @@ As permissões específicas de cada endpoint são aplicadas pela camada de segur
 
 ## Configuração do ambiente
 
+Copie `.env.example` para `.env` na raiz e ajuste os valores locais. Para configurar o frontend separadamente, copie `frontend/.env.example` para `frontend/.env.local`.
+
 ### Pré-requisitos
 
 - Java 21
+- Node.js e npm (para o frontend)
 - SQL Server
 - Maven (ou utilização do Maven Wrapper incluído no projeto)
 
@@ -141,6 +152,18 @@ A configuração padrão utiliza SQL Server local:
 
 A conexão pode ser configurada pela variável `DB_URL`. As credenciais devem ser fornecidas por variáveis de ambiente, sem armazená-las no repositório.
 
+O `docker-compose.yml` inicia o SQL Server, cria o banco `ongpet` e constrói/inicia a API com `backend/` como contexto:
+
+```bash
+docker compose up --build
+```
+
+Para iniciar somente o banco:
+
+```bash
+docker compose up -d sqlserver
+```
+
 Exemplo de configuração:
 
 ```properties
@@ -152,25 +175,26 @@ spring.flyway.locations=classpath:db/migration
 
 Configure também a variável `DB_PASSWORD` com a senha do banco, conforme a configuração utilizada no ambiente local.
 
-### Executar a aplicação
+### Executar o backend localmente
 
-No terminal, dentro da pasta do projeto:
+Com o banco disponível, execute:
 
 ```bash
+cd backend
 ./mvnw spring-boot:run
 ```
 
-Se o projeto utiliza um arquivo `.env` para as variáveis de ambiente, carregue-o antes de iniciar a aplicação:
+Ao executar fora do Docker, configure as variáveis de ambiente listadas em `.env.example`.
+
+### Executar o frontend
 
 ```bash
-set -a
-source .env
-set +a
-unset DB_URL
-SPRING_DATASOURCE_PASSWORD="$DB_PASSWORD" ./mvnw spring-boot:run
+cd frontend
+npm install
+npm run dev
 ```
 
-Ajuste as variáveis conforme a configuração do seu ambiente.
+Acesse `http://localhost:3000`. O frontend usa `NEXT_PUBLIC_API_URL` para localizar a API.
 
 ## Migrações do banco de dados
 
