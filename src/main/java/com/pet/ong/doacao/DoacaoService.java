@@ -1,0 +1,53 @@
+package com.pet.ong.doacao;
+
+import com.pet.ong.doacao.dto.*;
+import com.pet.ong.item.*;
+import com.pet.ong.usuario.*;
+import com.pet.ong.shared.exception.*;
+import com.pet.ong.usuario.exception.CredenciaisInvalidasException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.UUID;
+
+@Service
+public class DoacaoService {
+    private final DoacaoRepository doacaoRepository;
+    private final ItemRepository itemRepository;
+    private final UsuarioRepository usuarioRepository;
+
+    public DoacaoService(DoacaoRepository dr, ItemRepository ir, UsuarioRepository ur) {
+        this.doacaoRepository = dr;
+        this.itemRepository = ir;
+        this.usuarioRepository = ur;
+    }
+
+    @Transactional
+    public DoacaoResponse registrar(DoacaoRequest request, String email) {
+        Usuario apoiador = usuarioRepository.findByEmail(email)
+            .orElseThrow(CredenciaisInvalidasException::new);
+
+        if (apoiador.getPerfil() != PerfilUsuario.APOIADOR)
+            throw new AccessDeniedException("Apenas apoiadores podem registrar doações.");
+
+        Doacao doacao = new Doacao(apoiador);
+        for (DoacaoRequest.ItemRequest req : request.itens()) {
+            Item item = itemRepository.findByIdAndAtivoTrue(req.itemId())
+                .orElseThrow(() -> new RecursoNaoEncontradoException("Item ativo não encontrado."));
+            doacao.adicionarItem(item, req.quantidade());
+        }
+        return DoacaoResponse.de(doacaoRepository.save(doacao));
+    }
+
+    @Transactional
+    public DoacaoResponse atualizarStatus(UUID id, StatusDoacao novoStatus) {
+        Doacao doacao = doacaoRepository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Doação não encontrada."));
+        try {
+            doacao.avancarStatus(novoStatus);
+        } catch (IllegalArgumentException e) {
+            throw new ConflitoNegocioException(e.getMessage());
+        }
+        return DoacaoResponse.de(doacao);
+    }
+}
