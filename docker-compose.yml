@@ -15,7 +15,7 @@ services:
       test:
         [
           "CMD-SHELL",
-          "/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P \"$$MSSQL_SA_PASSWORD\" -C -Q 'SELECT 1' || exit 1"
+          '/opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$$MSSQL_SA_PASSWORD" -C -Q ''SELECT 1'' || exit 1',
         ]
       interval: 10s
       timeout: 5s
@@ -42,11 +42,14 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    container_name: ong-pet-backend
+    restart: unless-stopped
     environment:
       DB_URL: jdbc:sqlserver://sqlserver:1433;databaseName=ongpet;encrypt=true;trustServerCertificate=true
       DB_USERNAME: sa
       DB_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
       JWT_SECRET: ${JWT_SECRET:?Defina JWT_SECRET no .env}
+      GESTOR_INVITE_CODE: ${GESTOR_INVITE_CODE:?Defina GESTOR_INVITE_CODE no .env}
       FOTOS_DIR: /app/uploads/fichas-medicas
     ports:
       - "8080:8080"
@@ -55,6 +58,21 @@ services:
     depends_on:
       db-init:
         condition: service_completed_successfully
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}
+    container_name: ong-pet-frontend
+    restart: unless-stopped
+    environment:
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost:8080/api}
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
 
 volumes:
   sqlserver_data:
