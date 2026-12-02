@@ -10,6 +10,7 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import com.pet.ong.shared.security.ApiAuthenticationEntryPoint;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import com.pet.ong.shared.security.ApiAccessDeniedHandler;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 @EnableMethodSecurity
@@ -42,6 +43,9 @@ public class SecurityConfig {
                 )
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(
+                                HttpMethod.GET,
+                                "/v1/animais",
+                                "/v1/animais/*",
                                 "/v1/auth/cadastro",
                                 "/v1/auth/login",
                                 "/v1/auth/refresh",

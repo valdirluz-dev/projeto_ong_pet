@@ -4,6 +4,12 @@ import jakarta.persistence.*;
 
 import java.time.Instant;
 import java.util.UUID;
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 @Entity
 @Table(name = "animal")
@@ -54,11 +60,13 @@ public class Animal {
         Instant agora = Instant.now();
         createdAt = agora;
         updatedAt = agora;
+        validarFotos();
     }
 
     @PreUpdate
     protected void preUpdate() {
         updatedAt = Instant.now();
+        validarFotos();
     }
 
     public UUID getId() { return id; }
@@ -90,4 +98,43 @@ public class Animal {
 
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
+
+
+    private void validarFotos() {
+        if (fotos == null || fotos.isBlank()) {
+            return;
+        }
+
+        try {
+            ObjectMapper mapper = new ObjectMapper();
+
+            List<String> urls = mapper.readValue(
+                    fotos,
+                    new TypeReference<List<String>>() {}
+            );
+
+            if (urls.size() > 5) {
+                throw new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "O animal pode ter no máximo 5 fotos."
+                );
+            }
+
+            for (String url : urls) {
+                if (url == null || !url.matches("^https?://.+")) {
+                    throw new ResponseStatusException(
+                            HttpStatus.BAD_REQUEST,
+                            "Cada foto deve ser uma URL pública iniciada com http:// ou https://."
+                    );
+                }
+            }
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "O campo fotos deve ser uma lista JSON de URLs."
+            );
+        }
+    }
 }
