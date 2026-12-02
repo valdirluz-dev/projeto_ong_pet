@@ -1,1 +1,2 @@
-CREATE EXTENSION IF NOT EXISTS pgcrypto;
+-- SQL Server não precisa de extensão para gerar UUID.
+SELECT 1;

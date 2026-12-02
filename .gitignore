@@ -34,3 +34,4 @@ build/
 
 ### Uploads locais ###
 uploads/
+.env
