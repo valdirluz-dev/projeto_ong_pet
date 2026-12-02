@@ -1,20 +1,21 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ArrowRight, Lock } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { AdocaoStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDataHora, formatPorte, shortUuid } from '../utils/formatters';
 
 export function MinhasAdocoesPage() {
   const { session, listAdocoes } = useOngPet();
-
-  const adocoes = useMemo(() => {
-    if (!session) return [];
-    return listAdocoes({ size: 50 }).content;
-  }, [session, listAdocoes]);
+  const adocoesQuery = useAsyncData(
+    () => session ? listAdocoes({ size: 50 }) : Promise.resolve({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+    [session, listAdocoes],
+  );
+  const adocoes = adocoesQuery.data?.content ?? [];
 
   if (!session) {
     return (
@@ -56,7 +57,11 @@ export function MinhasAdocoesPage() {
         </Link>
       </div>
 
-      {adocoes.length === 0 ? (
+      {adocoesQuery.loading ? (
+        <p className="mt-8 text-sm text-slate-500">Carregando solicitações...</p>
+      ) : adocoesQuery.error ? (
+        <p role="alert" className="mt-8 text-sm text-red-700">{adocoesQuery.error.message}</p>
+      ) : adocoes.length === 0 ? (
         <div className="mt-8 bg-white border border-slate-200 rounded-xl p-12 text-center">
           <h2 className="text-lg font-bold text-[#0F2942]">Nenhuma solicitação enviada ainda</h2>
           <p className="text-sm text-slate-600 mt-1.5">
@@ -96,9 +101,6 @@ export function MinhasAdocoesPage() {
                     <span aria-hidden="true">·</span> Enviado em{' '}
                     <span className="tabular-nums">{formatDataHora(ad.dataSolicitacao)}</span>
                   </p>
-                  {ad.observacao && (
-                    <p className="text-xs text-slate-500 mt-2 line-clamp-2">{ad.observacao}</p>
-                  )}
                 </div>
               </div>
 

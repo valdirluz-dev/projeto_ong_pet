@@ -27,6 +27,20 @@ public class DoacaoController {
             .body(service.registrar(request, auth.getName()));
     }
 
+    @GetMapping
+    @PreAuthorize("hasAnyRole('APOIADOR', 'GESTOR_ONG')")
+    public ResponseEntity<List<DoacaoResponse>> listar(Authentication auth) {
+        return ResponseEntity.ok(service.listar(auth.getName()));
+    }
+
+    @GetMapping("/{id}")
+    @PreAuthorize("hasAnyRole('APOIADOR', 'GESTOR_ONG')")
+    public ResponseEntity<DoacaoResponse> buscar(
+        @PathVariable UUID id, Authentication auth
+    ) {
+        return ResponseEntity.ok(service.buscar(id, auth.getName()));
+    }
+
     @PatchMapping("/{id}/status")
     @PreAuthorize("hasRole('GESTOR_ONG')")
     public ResponseEntity<DoacaoResponse> atualizarStatus(
@@ -36,7 +50,7 @@ public class DoacaoController {
     }
 
     @GetMapping("/{id}/historico")
-    @PreAuthorize("hasRole('APOIADOR')")
+    @PreAuthorize("hasAnyRole('APOIADOR', 'GESTOR_ONG')")
     public ResponseEntity<List<HistoricoStatusDoacaoResponse>> consultarHistorico(
         @PathVariable UUID id, Authentication auth
     ) {

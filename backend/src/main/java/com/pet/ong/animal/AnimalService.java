@@ -39,6 +39,13 @@ public class AnimalService {
     }
 
     @Transactional(readOnly = true)
+    public Page<Animal> listarTodos(StatusAnimal status, Pageable pageable) {
+        return status == null
+                ? animalRepository.findAll(pageable)
+                : animalRepository.findByStatus(status, pageable);
+    }
+
+    @Transactional(readOnly = true)
     public Page<Animal> listarDisponiveis(
             PorteAnimal porte,
             String especie,

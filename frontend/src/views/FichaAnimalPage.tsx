@@ -6,13 +6,19 @@ import { ResilientImage } from '../components/ResilientImage';
 import { AnimalStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatData, formatIdade, formatPorte } from '../utils/formatters';
 
 export function FichaAnimalPage({ id }: { id: string }) {
   const { getAnimal, session } = useOngPet();
   const { navigate } = useRouter();
-  const animal = getAnimal(id);
+  const animalQuery = useAsyncData(() => getAnimal(id), [getAnimal, id]);
+  const animal = animalQuery.data;
   const [fotoIndex, setFotoIndex] = useState(0);
+
+  if (animalQuery.loading) {
+    return <p className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-slate-500">Carregando ficha...</p>;
+  }
 
   if (!animal) {
     return (
@@ -20,7 +26,7 @@ export function FichaAnimalPage({ id }: { id: string }) {
         <div className="bg-white border border-slate-200 rounded-xl p-8">
           <h1 className="text-xl font-bold text-[#0F2942]">Animal não encontrado</h1>
           <p className="text-sm text-slate-600 mt-2">
-            O registro solicitado não foi localizado ou foi removido.
+            {animalQuery.error?.message || 'O registro solicitado não foi localizado ou foi removido.'}
           </p>
           <Link
             href="/animais"

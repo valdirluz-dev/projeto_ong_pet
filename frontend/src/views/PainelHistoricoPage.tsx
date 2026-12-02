@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
-import { Download, RotateCcw } from 'lucide-react';
+import React, { useState } from 'react';
+import { Download } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { AdocaoStatusText, DoacaoStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import {
   formatDataHora,
   formatStatusAdocao,
@@ -15,27 +16,28 @@ import {
 } from '../utils/formatters';
 
 export function PainelHistoricoPage() {
-  const { session, listDoacoes, listAdocoes, resetDemoData, requestConfirmation } = useOngPet();
+  const { session, listDoacoes, listAdocoes } = useOngPet();
 
   const [tipo, setTipo] = useState<'TODOS' | 'DOACOES' | 'ADOCOES'>('TODOS');
   const [dataInicio, setDataInicio] = useState('');
   const [dataFim, setDataFim] = useState('');
   const [status, setStatus] = useState('');
 
-  const { doacoes, adocoes } = useMemo(() => {
-    if (session?.usuario.perfil !== 'GESTOR_ONG') {
-      return { doacoes: [], adocoes: [] };
-    }
-    const d =
-      tipo === 'ADOCOES'
-        ? []
-        : listDoacoes({ dataInicio, dataFim, status: status || undefined, size: 50 }).content;
-    const a =
-      tipo === 'DOACOES'
-        ? []
-        : listAdocoes({ dataInicio, dataFim, status: status || undefined, size: 50 }).content;
-    return { doacoes: d, adocoes: a };
-  }, [session, tipo, dataInicio, dataFim, status, listDoacoes, listAdocoes]);
+  const isManager = session?.usuario.perfil === 'GESTOR_ONG';
+  const doacoesQuery = useAsyncData(
+    () => isManager && tipo !== 'ADOCOES'
+      ? listDoacoes({ dataInicio, dataFim, status: status || undefined, size: 50 })
+      : Promise.resolve({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+    [isManager, tipo, dataInicio, dataFim, status, listDoacoes],
+  );
+  const adocoesQuery = useAsyncData(
+    () => isManager && tipo !== 'DOACOES'
+      ? listAdocoes({ dataInicio, dataFim, status: status || undefined, size: 50 })
+      : Promise.resolve({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+    [isManager, tipo, dataInicio, dataFim, status, listAdocoes],
+  );
+  const doacoes = doacoesQuery.data?.content ?? [];
+  const adocoes = adocoesQuery.data?.content ?? [];
 
   const exportarCsv = () => {
     const linhas = [['Tipo', 'Codigo', 'Data', 'Responsavel', 'Resumo', 'Status']];
@@ -74,19 +76,6 @@ export function PainelHistoricoPage() {
     URL.revokeObjectURL(url);
   };
 
-  const handleResetDemo = async () => {
-    const confirmed = await requestConfirmation({
-      title: 'Restaurar dados iniciais de demonstração?',
-      description:
-        'Todas as edições locais em animais, itens, doações e adoções serão revertidas ao conjunto inicial.',
-      confirmLabel: 'Restaurar dados',
-      tone: 'danger',
-    });
-    if (confirmed) {
-      resetDemoData();
-    }
-  };
-
   return (
     <PainelLayout
       breadcrumb="Histórico Geral"
@@ -101,14 +90,6 @@ export function PainelHistoricoPage() {
           >
             <Download className="w-3.5 h-3.5" aria-hidden="true" />
             Exportar CSV
-          </button>
-          <button
-            type="button"
-            onClick={handleResetDemo}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Restaurar dados
           </button>
         </div>
       }
@@ -190,7 +171,13 @@ export function PainelHistoricoPage() {
       </div>
 
       {/* Results */}
-      {doacoes.length === 0 && adocoes.length === 0 ? (
+      {(doacoesQuery.loading || adocoesQuery.loading) ? (
+        <p className="text-sm text-slate-500">Carregando histórico...</p>
+      ) : doacoesQuery.error || adocoesQuery.error ? (
+        <p role="alert" className="text-sm text-red-700">
+          {doacoesQuery.error?.message || adocoesQuery.error?.message}
+        </p>
+      ) : doacoes.length === 0 && adocoes.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
           <p className="text-sm font-semibold text-[#0F2942]">
             Nenhum registro encontrado para o período selecionado

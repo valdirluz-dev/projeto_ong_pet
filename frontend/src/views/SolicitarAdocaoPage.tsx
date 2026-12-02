@@ -6,16 +6,17 @@ import { ResilientImage } from '../components/ResilientImage';
 import { AnimalStatusText } from '../components/StatusIndicator';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatIdade, formatPorte } from '../utils/formatters';
 
 export function SolicitarAdocaoPage({ id }: { id: string }) {
   const { session, getAnimal, solicitarAdocao, requestConfirmation, addToast } = useOngPet();
   const { navigate } = useRouter();
-
-  const animal = getAnimal(id);
-  const [observacao, setObservacao] = useState('');
+  const animalQuery = useAsyncData(() => getAnimal(id), [getAnimal, id]);
+  const animal = animalQuery.data;
   const [aceite, setAceite] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
   if (!session) {
     return (
@@ -56,11 +57,16 @@ export function SolicitarAdocaoPage({ id }: { id: string }) {
     );
   }
 
+  if (animalQuery.loading) {
+    return <p className="mx-auto max-w-xl px-4 py-14 text-center text-sm text-slate-500">Carregando ficha...</p>;
+  }
+
   if (!animal) {
     return (
       <div className="max-w-lg mx-auto px-4 py-14 text-center">
         <div className="bg-white border border-slate-200 rounded-xl p-8">
           <h1 className="text-xl font-bold text-[#0F2942]">Animal não encontrado</h1>
+          <p className="mt-3 text-sm text-slate-600">{animalQuery.error?.message || 'O registro solicitado não foi localizado.'}</p>
           <Link href="/animais" className="mt-5 inline-flex text-sm font-semibold text-teal-700">
             Voltar à vitrine
           </Link>
@@ -87,7 +93,8 @@ export function SolicitarAdocaoPage({ id }: { id: string }) {
     if (!confirmed) return;
 
     try {
-      solicitarAdocao(animal.id, observacao);
+      setSubmitting(true);
+      await solicitarAdocao(animal.id);
       addToast({
         type: 'success',
         title: 'Solicitação enviada',
@@ -100,6 +107,8 @@ export function SolicitarAdocaoPage({ id }: { id: string }) {
       } else {
         setErro('Erro ao registrar solicitação de adoção.');
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -159,20 +168,6 @@ export function SolicitarAdocaoPage({ id }: { id: string }) {
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-6 space-y-5">
-            <div>
-              <label htmlFor="obs-adocao" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Informações sobre seu lar e rotina (opcional)
-              </label>
-              <textarea
-                id="obs-adocao"
-                rows={4}
-                value={observacao}
-                onChange={(e) => setObservacao(e.target.value)}
-                placeholder="Ex.: Moro em apartamento telado, tenho experiência prévia com gatos e disponibilidade para visita."
-                className="w-full px-3.5 py-2.5 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
-              />
-            </div>
-
             <label className="flex items-start gap-3 cursor-pointer">
               <input
                 type="checkbox"
@@ -188,9 +183,10 @@ export function SolicitarAdocaoPage({ id }: { id: string }) {
             <div className="pt-2 flex flex-wrap items-center gap-3">
               <button
                 type="submit"
+                disabled={submitting}
                 className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
               >
-                Confirmar solicitação de adoção
+                {submitting ? 'Enviando...' : 'Confirmar solicitação de adoção'}
               </button>
               <Link
                 href={`/animais/${animal.id}`}

@@ -1,12 +1,13 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Pencil, Plus, Search } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { ResilientImage } from '../components/ResilientImage';
 import { AnimalStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { StatusAnimal } from '../types/ongpet';
 import { formatIdade, formatPorte } from '../utils/formatters';
 
@@ -14,14 +15,13 @@ export function PainelAnimaisPage() {
   const { listAnimais } = useOngPet();
   const [statusFilter, setStatusFilter] = useState<StatusAnimal | ''>('');
   const [busca, setBusca] = useState('');
-
-  const animais = useMemo(() => {
-    return listAnimais({
+  const animaisQuery = useAsyncData(() => listAnimais({
       status: statusFilter,
       busca,
       size: 50,
-    }).content;
-  }, [listAnimais, statusFilter, busca]);
+      gestao: true,
+    }), [listAnimais, statusFilter, busca]);
+  const animais = animaisQuery.data?.content ?? [];
 
   return (
     <PainelLayout
@@ -76,8 +76,12 @@ export function PainelAnimaisPage() {
       </div>
 
       {/* Table */}
+      {animaisQuery.loading && <p className="mb-4 text-sm text-slate-500">Carregando animais...</p>}
+      {animaisQuery.error && <p role="alert" className="mb-4 text-sm text-red-700">{animaisQuery.error.message}</p>}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        {animais.length === 0 ? (
+        {animaisQuery.loading ? (
+          <div className="p-10 text-center text-sm text-slate-500">Carregando...</div>
+        ) : animaisQuery.error ? null : animais.length === 0 ? (
           <div className="p-10 text-center">
             <p className="text-sm font-semibold text-[#0F2942]">Nenhum animal encontrado</p>
             <p className="text-xs text-slate-500 mt-1">

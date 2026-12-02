@@ -1,6 +1,7 @@
 package com.pet.ong.item;
 
 import com.pet.ong.item.dto.ItemRequest;
+import com.pet.ong.doacao.ItemDoacaoRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,12 +23,14 @@ class ItemServiceTest {
 
     @Mock
     private ItemRepository repository;
+    @Mock
+    private ItemDoacaoRepository itemDoacaoRepository;
     private ItemService service;
     private final UUID id = UUID.randomUUID();
 
     @BeforeEach
     void preparar() {
-        service = new ItemService(repository);
+        service = new ItemService(repository, itemDoacaoRepository);
     }
 
     @Test
@@ -43,20 +46,20 @@ class ItemServiceTest {
     void deveListarItensAtivos() {
         List<Item> itens = List.of(new Item());
         when(repository.findByAtivoTrueOrderByNomeAsc()).thenReturn(itens);
-        assertEquals(itens, service.listar());
+        assertEquals(itens, service.listar(false));
     }
 
     @Test
     void deveBuscarItem() {
         Item item = new Item();
         when(repository.findByIdAndAtivoTrue(id)).thenReturn(Optional.of(item));
-        assertSame(item, service.buscar(id));
+        assertSame(item, service.buscar(id, false));
     }
 
     @Test
     void deveAtualizarItem() {
         Item item = new Item();
-        when(repository.findByIdAndAtivoTrue(id)).thenReturn(Optional.of(item));
+        when(repository.findById(id)).thenReturn(Optional.of(item));
         when(repository.saveAndFlush(item)).thenReturn(item);
         Item atualizado = service.atualizar(id,
                 new ItemRequest("Areia", "Higiene", new BigDecimal("5"), "kg"));
@@ -77,7 +80,8 @@ class ItemServiceTest {
     @Test
     void deveRetornar404QuandoItemNaoExiste() {
         when(repository.findByIdAndAtivoTrue(id)).thenReturn(Optional.empty());
-        ResponseStatusException erro = assertThrows(ResponseStatusException.class, () -> service.buscar(id));
+        ResponseStatusException erro = assertThrows(
+                ResponseStatusException.class, () -> service.buscar(id, false));
         assertEquals(HttpStatus.NOT_FOUND, erro.getStatusCode());
     }
 }

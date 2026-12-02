@@ -4,11 +4,13 @@ import React, { useMemo, useState } from 'react';
 import { ArrowRight, Package } from 'lucide-react';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatUnidade } from '../utils/formatters';
 
 export function NecessidadesPage() {
   const { listItens, session } = useOngPet();
-  const itensAtivos = listItens(false);
+  const itensQuery = useAsyncData(() => listItens(false), [listItens]);
+  const itensAtivos = itensQuery.data ?? [];
   const [categoriaSelecionada, setCategoriaSelecionada] = useState<string>('Todas');
 
   const categorias = useMemo(() => {
@@ -72,7 +74,11 @@ export function NecessidadesPage() {
         ))}
       </div>
 
-      {itensFiltrados.length === 0 ? (
+      {itensQuery.loading ? (
+        <p className="mt-8 text-sm text-slate-500">Carregando necessidades...</p>
+      ) : itensQuery.error ? (
+        <p role="alert" className="mt-8 text-sm text-red-700">{itensQuery.error.message}</p>
+      ) : itensFiltrados.length === 0 ? (
         <div className="mt-8 bg-white border border-slate-200 rounded-xl p-12 text-center">
           <Package className="w-8 h-8 text-slate-400 mx-auto mb-3" aria-hidden="true" />
           <h2 className="text-lg font-bold text-[#0F2942]">Nenhum item ativo nesta categoria</h2>

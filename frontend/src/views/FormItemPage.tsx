@@ -1,17 +1,21 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { UnidadeMedida } from '../types/ongpet';
 
 export function FormItemPage({ editingId }: { editingId?: string }) {
   const { getItem, saveItem, addToast } = useOngPet();
   const { navigate } = useRouter();
-
-  const existing = editingId ? getItem(editingId) : null;
+  const itemQuery = useAsyncData(
+    () => editingId ? getItem(editingId) : Promise.resolve(null),
+    [editingId, getItem],
+  );
+  const existing = itemQuery.data;
 
   const [nome, setNome] = useState(existing?.nome ?? '');
   const [categoria, setCategoria] = useState(existing?.categoria ?? 'Alimentação');
@@ -23,13 +27,24 @@ export function FormItemPage({ editingId }: { editingId?: string }) {
   );
   const [ativo, setAtivo] = useState<boolean>(existing?.ativo ?? true);
   const [erro, setErro] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    if (!existing) return;
+    setNome(existing.nome);
+    setCategoria(existing.categoria ?? '');
+    setQuantidadeNecessaria(String(existing.quantidadeNecessaria));
+    setUnidadeMedida(existing.unidadeMedida);
+    setAtivo(existing.ativo);
+  }, [existing]);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(null);
+    setSubmitting(true);
 
     try {
-      const saved = saveItem(
+      const saved = await saveItem(
         {
           nome,
           categoria: categoria.trim() || null,
@@ -52,8 +67,17 @@ export function FormItemPage({ editingId }: { editingId?: string }) {
       } else {
         setErro('Erro ao salvar item.');
       }
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  if (editingId && itemQuery.loading) {
+    return <p className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-slate-500">Carregando item...</p>;
+  }
+  if (editingId && itemQuery.error) {
+    return <p role="alert" className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-red-700">{itemQuery.error.message}</p>;
+  }
 
   return (
     <PainelLayout
@@ -160,9 +184,10 @@ export function FormItemPage({ editingId }: { editingId?: string }) {
           <div className="pt-3 flex items-center gap-3">
             <button
               type="submit"
+              disabled={submitting}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors"
             >
-              {editingId ? 'Salvar alterações' : 'Cadastrar item'}
+              {submitting ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Cadastrar item'}
             </button>
             <Link
               href="/painel/itens"

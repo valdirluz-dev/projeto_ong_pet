@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { DoacaoStatusText } from '../components/StatusIndicator';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { StatusDoacao } from '../types/ongpet';
 import {
   formatDataHora,
@@ -17,11 +18,14 @@ import {
 export function PainelDoacoesPage() {
   const { session, listDoacoes, avancarStatusDoacao, requestConfirmation, addToast } = useOngPet();
   const [statusFilter, setStatusFilter] = useState<StatusDoacao | ''>('');
-
-  const doacoes = useMemo(() => {
-    if (session?.usuario.perfil !== 'GESTOR_ONG') return [];
-    return listDoacoes({ status: statusFilter || undefined, size: 50 }).content;
-  }, [session, listDoacoes, statusFilter]);
+  const [alterandoId, setAlterandoId] = useState<string | null>(null);
+  const doacoesQuery = useAsyncData(
+    () => session?.usuario.perfil === 'GESTOR_ONG'
+      ? listDoacoes({ status: statusFilter || undefined, size: 50 })
+      : Promise.resolve({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+    [session, listDoacoes, statusFilter],
+  );
+  const doacoes = doacoesQuery.data?.content ?? [];
 
   const handleAvancar = async (doacaoId: string, atual: StatusDoacao) => {
     const proximo: StatusDoacao | null =
@@ -37,7 +41,8 @@ export function PainelDoacoesPage() {
     if (!confirmed) return;
 
     try {
-      avancarStatusDoacao(doacaoId, proximo);
+      setAlterandoId(doacaoId);
+      await avancarStatusDoacao(doacaoId, proximo);
       addToast({
         type: 'success',
         title: 'Status atualizado',
@@ -46,7 +51,12 @@ export function PainelDoacoesPage() {
     } catch (err) {
       if (err instanceof ApiClientError) {
         addToast({ type: 'error', title: 'Erro de transição', description: err.response.message });
+      } else {
+        addToast({ type: 'error', title: 'Erro', description: 'Não foi possível atualizar o status.' });
       }
+    } finally {
+      setAlterandoId(null);
+      doacoesQuery.refetch();
     }
   };
 
@@ -78,8 +88,12 @@ export function PainelDoacoesPage() {
         ))}
       </div>
 
+      {doacoesQuery.loading && <p className="mb-4 text-sm text-slate-500">Carregando doações...</p>}
+      {doacoesQuery.error && <p role="alert" className="mb-4 text-sm text-red-700">{doacoesQuery.error.message}</p>}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
-        {doacoes.length === 0 ? (
+        {doacoesQuery.loading ? (
+          <div className="p-10 text-center text-sm text-slate-500">Carregando...</div>
+        ) : doacoesQuery.error ? null : doacoes.length === 0 ? (
           <div className="p-10 text-center">
             <p className="text-sm font-semibold text-[#0F2942]">
               Nenhuma doação encontrada com este filtro
@@ -143,10 +157,11 @@ export function PainelDoacoesPage() {
                           {proximo && (
                             <button
                               type="button"
+                              disabled={alterandoId === d.id}
                               onClick={() => handleAvancar(d.id, d.status)}
                               className="inline-flex items-center gap-1 px-3 py-1.5 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
                             >
-                              {formatStatusDoacao(proximo)}
+                              {alterandoId === d.id ? 'Atualizando...' : formatStatusDoacao(proximo)}
                               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
                             </button>
                           )}

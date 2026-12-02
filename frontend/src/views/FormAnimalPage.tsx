@@ -1,18 +1,22 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { AlertCircle, ArrowLeft, Plus, Trash2 } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { ResilientImage } from '../components/ResilientImage';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { PorteAnimal } from '../types/ongpet';
 
 export function FormAnimalPage({ editingId }: { editingId?: string }) {
   const { getAnimal, saveAnimal, addToast } = useOngPet();
   const { navigate } = useRouter();
-
-  const existing = editingId ? getAnimal(editingId) : null;
+  const animalQuery = useAsyncData(
+    () => editingId ? getAnimal(editingId) : Promise.resolve(null),
+    [editingId, getAnimal],
+  );
+  const existing = animalQuery.data;
 
   const [nome, setNome] = useState(existing?.nome ?? '');
   const [especie, setEspecie] = useState(existing?.especie ?? 'Cachorro');
@@ -28,6 +32,18 @@ export function FormAnimalPage({ editingId }: { editingId?: string }) {
     existing?.fotos?.length ? existing.fotos : [''],
   );
   const [erro, setErro] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!existing) return;
+    setNome(existing.nome);
+    setEspecie(existing.especie);
+    setRaca(existing.raca ?? '');
+    setIdadeMeses(existing.idadeMeses === null ? '' : String(existing.idadeMeses));
+    setPorte(existing.porte);
+    setCondicaoSaude(existing.condicaoSaude ?? '');
+    setFotos(existing.fotos.length ? existing.fotos : ['']);
+  }, [existing]);
 
   const adicionarFotoSlot = () => {
     if (fotos.length >= 5) {
@@ -47,7 +63,7 @@ export function FormAnimalPage({ editingId }: { editingId?: string }) {
     setFotos((prev) => prev.map((f, i) => (i === idx ? val : f)));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(null);
 
@@ -56,9 +72,21 @@ export function FormAnimalPage({ editingId }: { editingId?: string }) {
       setErro('São permitidas no máximo 5 URLs de fotos por animal.');
       return;
     }
+    if (fotosPreenchidas.some((foto) => {
+      try {
+        const url = new URL(foto);
+        return url.protocol !== 'http:' && url.protocol !== 'https:';
+      } catch {
+        return true;
+      }
+    })) {
+      setErro('Cada foto deve ser uma URL pública iniciada com http:// ou https://.');
+      return;
+    }
 
     try {
-      const saved = saveAnimal(
+      setSubmitting(true);
+      const saved = await saveAnimal(
         {
           nome,
           especie,
@@ -83,8 +111,18 @@ export function FormAnimalPage({ editingId }: { editingId?: string }) {
       } else {
         setErro('Erro ao salvar ficha do animal.');
       }
+    } finally {
+      setSubmitting(false);
     }
   };
+
+  if (editingId && animalQuery.loading) {
+    return <p className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-slate-500">Carregando ficha...</p>;
+  }
+
+  if (editingId && animalQuery.error) {
+    return <p role="alert" className="mx-auto max-w-xl px-4 py-16 text-center text-sm text-red-700">{animalQuery.error.message}</p>;
+  }
 
   return (
     <PainelLayout
@@ -239,7 +277,7 @@ export function FormAnimalPage({ editingId }: { editingId?: string }) {
                     aria-label={`URL da foto ${idx + 1}`}
                     value={url}
                     onChange={(e) => atualizarFoto(idx, e.target.value)}
-                    placeholder="https://... ou /assets/images/..."
+                    placeholder="https://..."
                     className="flex-1 px-3 py-2 text-sm border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600"
                   />
                   {fotos.length > 1 && (
@@ -260,9 +298,10 @@ export function FormAnimalPage({ editingId }: { editingId?: string }) {
           <div className="pt-3 flex items-center gap-3">
             <button
               type="submit"
+              disabled={submitting}
               className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors"
             >
-              {editingId ? 'Salvar alterações' : 'Cadastrar animal'}
+              {submitting ? 'Salvando...' : editingId ? 'Salvar alterações' : 'Cadastrar animal'}
             </button>
             <Link
               href="/painel/animais"

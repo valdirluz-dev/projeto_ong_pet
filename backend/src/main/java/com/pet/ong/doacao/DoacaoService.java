@@ -50,7 +50,7 @@ public class DoacaoService {
             new HistoricoStatusDoacao(salva, salva.getStatus())
         );
 
-        return DoacaoResponse.de(salva);
+        return resposta(salva);
     }
 
     @Transactional
@@ -68,7 +68,30 @@ public class DoacaoService {
             new HistoricoStatusDoacao(doacao, doacao.getStatus())
         );
 
-        return DoacaoResponse.de(doacao);
+        return resposta(doacao);
+    }
+
+    @Transactional(readOnly = true)
+    public List<DoacaoResponse> listar(String email) {
+        Usuario usuario = usuarioRepository.findByEmail(email)
+            .orElseThrow(CredenciaisInvalidasException::new);
+        List<Doacao> registros = usuario.getPerfil() == PerfilUsuario.GESTOR_ONG
+            ? doacaoRepository.findAllByOrderByDataDoacaoDesc()
+            : doacaoRepository.findByDoadorEmailIgnoreCaseOrderByDataDoacaoDesc(email);
+        return registros.stream().map(this::resposta).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public DoacaoResponse buscar(UUID id, String email) {
+        Doacao doacao = doacaoRepository.findById(id)
+            .orElseThrow(() -> new RecursoNaoEncontradoException("Doação não encontrada."));
+        Usuario usuario = usuarioRepository.findByEmail(email)
+            .orElseThrow(CredenciaisInvalidasException::new);
+        if (usuario.getPerfil() != PerfilUsuario.GESTOR_ONG
+                && !doacao.getDoador().getEmail().equalsIgnoreCase(email)) {
+            throw new AccessDeniedException("Você não tem acesso a esta doação.");
+        }
+        return resposta(doacao);
     }
 
     @Transactional(readOnly = true)
@@ -76,10 +99,21 @@ public class DoacaoService {
         Doacao doacao = doacaoRepository.findById(id)
             .orElseThrow(() -> new RecursoNaoEncontradoException("Doação não encontrada."));
 
-        if (!doacao.getDoador().getEmail().equalsIgnoreCase(email)) {
+        Usuario usuario = usuarioRepository.findByEmail(email)
+            .orElseThrow(CredenciaisInvalidasException::new);
+        if (usuario.getPerfil() != PerfilUsuario.GESTOR_ONG
+                && !doacao.getDoador().getEmail().equalsIgnoreCase(email)) {
             throw new AccessDeniedException("Você não tem acesso ao histórico desta doação.");
         }
 
+        return historico(id);
+    }
+
+    private DoacaoResponse resposta(Doacao doacao) {
+        return DoacaoResponse.de(doacao, historico(doacao.getId()));
+    }
+
+    private List<HistoricoStatusDoacaoResponse> historico(UUID id) {
         return historicoRepository.findByDoacaoIdOrderByAlteradoEmAsc(id)
             .stream()
             .map(HistoricoStatusDoacaoResponse::de)

@@ -6,13 +6,17 @@ import { ResilientImage } from '../components/ResilientImage';
 import { AnimalStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
-import { HERO_SHELTER_IMAGE } from '../data/seed';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatIdade, formatPorte, formatUnidade } from '../utils/formatters';
+
+const HERO_SHELTER_IMAGE = '/assets/images/hero_ong_shelter_1796215272599.jpg';
 
 export function HomePage() {
   const { listAnimais, listItens, session } = useOngPet();
-  const animaisDestaque = listAnimais({ size: 3, page: 0 }).content;
-  const itensAtivos = listItens(false).slice(0, 4);
+  const animaisQuery = useAsyncData(() => listAnimais({ size: 3, page: 0 }), [listAnimais]);
+  const itensQuery = useAsyncData(() => listItens(false), [listItens]);
+  const animaisDestaque = animaisQuery.data?.content ?? [];
+  const itensAtivos = (itensQuery.data ?? []).slice(0, 4);
 
   return (
     <div className="bg-slate-50">
@@ -126,7 +130,11 @@ export function HomePage() {
         </div>
 
         <div className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6">
-          {animaisDestaque.map((animal) => (
+          {animaisQuery.loading ? (
+            <p className="col-span-full text-sm text-slate-500">Carregando animais...</p>
+          ) : animaisQuery.error ? (
+            <p role="alert" className="col-span-full text-sm text-red-700">{animaisQuery.error.message}</p>
+          ) : animaisDestaque.map((animal) => (
             <Link
               key={animal.id}
               href={`/animais/${animal.id}`}
@@ -201,7 +209,11 @@ export function HomePage() {
             </div>
 
             <div className="lg:col-span-7 border border-slate-200 rounded-xl divide-y divide-slate-200 bg-slate-50/50">
-              {itensAtivos.map((item) => {
+              {itensQuery.loading ? (
+                <p className="p-5 text-sm text-slate-500">Carregando necessidades...</p>
+              ) : itensQuery.error ? (
+                <p role="alert" className="p-5 text-sm text-red-700">{itensQuery.error.message}</p>
+              ) : itensAtivos.map((item) => {
                 const pct = Math.min(
                   100,
                   Math.round((item.quantidadeArrecadada / item.quantidadeNecessaria) * 100),

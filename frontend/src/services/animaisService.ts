@@ -15,6 +15,7 @@ export interface AnimalFilterParams {
     idadeMax?: number | '';
     idadeMaxMeses?: number | '';
     status?: StatusAnimal | '';
+    gestao?: boolean;
     page?: number;
     size?: number;
 }
@@ -137,8 +138,9 @@ export async function listarAnimaisApi(
             idadeMax: effectiveMaxAge,
             page: params.page ?? 0,
             size: params.size ?? 12,
+            gestao: params.gestao || undefined,
         },
-        { auth: false }
+        { auth: params.gestao === true }
     );
 
     let items = (data.content ?? []).map(normalizeAnimal);

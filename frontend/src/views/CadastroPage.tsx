@@ -17,12 +17,14 @@ export function CadastroPage() {
   const [perfil, setPerfil] = useState<PerfilUsuario>('APOIADOR');
   const [codigoConvite, setCodigoConvite] = useState('');
   const [erro, setErro] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErro(null);
+    setSubmitting(true);
     try {
-      const auth = cadastro({
+      const auth = await cadastro({
         nome,
         email,
         senha,
@@ -47,6 +49,8 @@ export function CadastroPage() {
       } else {
         setErro('Erro ao concluir cadastro.');
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -160,20 +164,18 @@ export function CadastroPage() {
                 required
                 value={codigoConvite}
                 onChange={(e) => setCodigoConvite(e.target.value)}
-                placeholder="Ex.: ONGPET-2026"
+                placeholder="Código fornecido pela ONG"
                 className="w-full px-3.5 py-2.5 text-sm font-mono border border-slate-300 rounded-lg bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
               />
-              <p className="mt-1 text-xs text-slate-500">
-                Código de demonstração para Gestor: <span className="font-mono font-semibold">ONGPET-2026</span>
-              </p>
             </div>
           )}
 
           <button
             type="submit"
+            disabled={submitting}
             className="w-full py-2.5 px-4 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
           >
-            Criar conta
+            {submitting ? 'Criando conta...' : 'Criar conta'}
           </button>
         </form>
 

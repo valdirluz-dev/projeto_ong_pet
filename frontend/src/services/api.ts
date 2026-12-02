@@ -142,9 +142,10 @@ async function parseErrorResponse(res: Response, path: string): Promise<ApiError
 }
 
 export interface ApiRequestOptions extends Omit<RequestInit, 'body'> {
-    body?: BodyInit | Record<string, unknown> | unknown[] | string | number | boolean | null;
+    body?: BodyInit | object | null;
     auth?: boolean;
     skipRefresh?: boolean;
+    responseType?: 'json' | 'blob';
 }
 
 function resolveUrl(endpoint: string, query?: Record<string, string | number | boolean | undefined | null>): string {
@@ -172,6 +173,7 @@ export async function apiRequest<T>(
         query,
         body,
         headers: customHeaders,
+        responseType = 'json',
         ...rest
     } = options;
 
@@ -198,7 +200,7 @@ export async function apiRequest<T>(
         body === undefined || body === null
             ? undefined
             : isFormData || typeof body === 'string' || body instanceof Blob || body instanceof URLSearchParams
-                ? (body as BodyInit)
+                ? body
                 : JSON.stringify(body);
 
     let response = await fetch(url, {
@@ -227,6 +229,10 @@ export async function apiRequest<T>(
 
     if (response.status === 204) {
         return undefined as T;
+    }
+
+    if (responseType === 'blob') {
+        return (await response.blob()) as T;
     }
 
     const contentType = response.headers.get('content-type') ?? '';

@@ -8,4 +8,5 @@ import java.util.UUID;
 public interface ItemRepository extends JpaRepository<Item, UUID> {
     List<Item> findByAtivoTrueOrderByNomeAsc();
     Optional<Item> findByIdAndAtivoTrue(UUID id);
+    List<Item> findAllByOrderByNomeAsc();
 }

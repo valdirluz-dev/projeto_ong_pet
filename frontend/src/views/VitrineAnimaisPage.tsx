@@ -1,11 +1,12 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { ArrowRight, RotateCcw, Search } from 'lucide-react';
 import { ResilientImage } from '../components/ResilientImage';
 import { AnimalStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { PorteAnimal } from '../types/ongpet';
 import { formatIdade, formatPorte } from '../utils/formatters';
 
@@ -20,8 +21,7 @@ export function VitrineAnimaisPage() {
   const [page, setPage] = useState(0);
 
   // Public showcase strictly lists DISPONIVEL pets
-  const resultado = useMemo(() => {
-    const res = listAnimais({
+  const query = useAsyncData(() => listAnimais({
       busca,
       especie,
       porte,
@@ -30,14 +30,8 @@ export function VitrineAnimaisPage() {
       status: 'DISPONIVEL',
       page,
       size: 9,
-    });
-    // Ensure public showcase filters strictly to DISPONIVEL even when logged as Gestor
-    const disponiveis = res.content.filter((a) => a.status === 'DISPONIVEL');
-    return {
-      ...res,
-      content: disponiveis,
-    };
-  }, [listAnimais, busca, especie, porte, raca, idadeMaxMeses, page]);
+    }), [listAnimais, busca, especie, porte, raca, idadeMaxMeses, page]);
+  const resultado = query.data ?? { content: [], page, size: 9, totalElements: 0, totalPages: 0 };
 
   const hasFilters = Boolean(busca || especie || porte || raca || idadeMaxMeses);
 
@@ -181,8 +175,11 @@ export function VitrineAnimaisPage() {
         </div>
       </form>
 
+      {query.loading && <p className="mt-8 text-sm text-slate-500">Carregando animais...</p>}
+      {query.error && <p role="alert" className="mt-8 text-sm text-red-700">{query.error.message}</p>}
+
       {/* Grid or Empty State */}
-      {resultado.content.length === 0 ? (
+      {!query.loading && !query.error && resultado.content.length === 0 ? (
         <div className="mt-10 bg-white border border-slate-200 rounded-xl p-12 text-center">
           <h2 className="text-lg font-bold text-[#0F2942]">
             Nenhum animal encontrado com estes filtros
@@ -201,7 +198,7 @@ export function VitrineAnimaisPage() {
             </button>
           )}
         </div>
-      ) : (
+      ) : !query.loading && !query.error ? (
         <div className="mt-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {resultado.content.map((animal) => (
             <Link
@@ -242,7 +239,7 @@ export function VitrineAnimaisPage() {
             </Link>
           ))}
         </div>
-      )}
+      ) : null}
 
       {/* Pagination */}
       {resultado.totalPages > 1 && (

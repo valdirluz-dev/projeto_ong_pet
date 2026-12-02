@@ -1,19 +1,20 @@
 'use client';
 
-import React, { useMemo } from 'react';
+import React from 'react';
 import { ArrowRight, Lock, Plus } from 'lucide-react';
 import { DoacaoStatusText } from '../components/StatusIndicator';
 import { useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatDataHora, formatUnidade, shortUuid } from '../utils/formatters';
 
 export function MinhasDoacoesPage() {
   const { session, listDoacoes } = useOngPet();
-
-  const doacoes = useMemo(() => {
-    if (!session) return [];
-    return listDoacoes({ size: 50 }).content;
-  }, [session, listDoacoes]);
+  const doacoesQuery = useAsyncData(
+    () => session ? listDoacoes({ size: 50 }) : Promise.resolve({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+    [session, listDoacoes],
+  );
+  const doacoes = doacoesQuery.data?.content ?? [];
 
   if (!session) {
     return (
@@ -55,7 +56,11 @@ export function MinhasDoacoesPage() {
         </Link>
       </div>
 
-      {doacoes.length === 0 ? (
+      {doacoesQuery.loading ? (
+        <p className="mt-8 text-sm text-slate-500">Carregando doações...</p>
+      ) : doacoesQuery.error ? (
+        <p role="alert" className="mt-8 text-sm text-red-700">{doacoesQuery.error.message}</p>
+      ) : doacoes.length === 0 ? (
         <div className="mt-8 bg-white border border-slate-200 rounded-xl p-12 text-center">
           <h2 className="text-lg font-bold text-[#0F2942]">Você ainda não registrou doações</h2>
           <p className="text-sm text-slate-600 mt-1.5">

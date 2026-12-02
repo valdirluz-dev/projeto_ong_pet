@@ -12,6 +12,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.domain.Sort;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
 
 @RestController
 @RequestMapping("/v1/animais")
@@ -36,17 +38,31 @@ public class AnimalController {
             @RequestParam(required = false) String especie,
             @RequestParam(required = false) Integer idadeMin,
             @RequestParam(required = false) Integer idadeMax,
+            @RequestParam(required = false) StatusAnimal status,
+            @RequestParam(defaultValue = "false") boolean gestao,
             @PageableDefault(
                     size = 12,
                     sort = "createdAt",
                     direction = Sort.Direction.DESC
-            ) Pageable pageable
+            )             Pageable pageable,
+            Authentication authentication
     ) {
+        if (gestao) {
+            exigirGestor(authentication);
+            return ResponseEntity.ok(animalService.listarTodos(status, pageable));
+        }
         return ResponseEntity.ok(
                 animalService.listarDisponiveis(
                         porte, especie, idadeMin, idadeMax, pageable
                 )
         );
+    }
+
+    private void exigirGestor(Authentication authentication) {
+        if (authentication == null || authentication.getAuthorities().stream()
+                .noneMatch(authority -> authority.getAuthority().equals("ROLE_GESTOR_ONG"))) {
+            throw new AccessDeniedException("Apenas gestores podem listar todos os animais.");
+        }
     }
     @GetMapping("/{id}")
     public ResponseEntity<Animal> buscarPorId(@PathVariable UUID id) {

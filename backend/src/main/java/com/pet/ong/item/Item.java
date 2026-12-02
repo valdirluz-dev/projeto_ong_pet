@@ -28,6 +28,9 @@ public class Item {
     @Column(nullable = false)
     private boolean ativo = true;
 
+    @Transient
+    private java.math.BigDecimal quantidadeArrecadada = java.math.BigDecimal.ZERO;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
@@ -54,6 +57,7 @@ public class Item {
     public BigDecimal getQuantidadeNecessaria() { return quantidadeNecessaria; }
     public String getUnidadeMedida() { return unidadeMedida; }
     public boolean isAtivo() { return ativo; }
+    public java.math.BigDecimal getQuantidadeArrecadada() { return quantidadeArrecadada; }
     public Instant getCreatedAt() { return createdAt; }
     public Instant getUpdatedAt() { return updatedAt; }
 
@@ -64,4 +68,7 @@ public class Item {
     }
     public void setUnidadeMedida(String unidadeMedida) { this.unidadeMedida = unidadeMedida; }
     public void setAtivo(boolean ativo) { this.ativo = ativo; }
+    public void setQuantidadeArrecadada(java.math.BigDecimal quantidadeArrecadada) {
+        this.quantidadeArrecadada = quantidadeArrecadada;
+    }
 }

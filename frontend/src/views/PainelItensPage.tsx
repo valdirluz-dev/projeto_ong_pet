@@ -5,13 +5,15 @@ import { Ban, CheckCircle2, Pencil, Plus } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatUnidade } from '../utils/formatters';
 
 export function PainelItensPage() {
   const { listItens, inativarItem, requestConfirmation, addToast } = useOngPet();
   const [incluirInativos, setIncluirInativos] = useState(true);
-
-  const itens = listItens(incluirInativos);
+  const [alterandoId, setAlterandoId] = useState<string | null>(null);
+  const itensQuery = useAsyncData(() => listItens(incluirInativos), [listItens, incluirInativos]);
+  const itens = itensQuery.data ?? [];
 
   const handleInativar = async (id: string, nome: string) => {
     const confirmed = await requestConfirmation({
@@ -24,7 +26,8 @@ export function PainelItensPage() {
     if (!confirmed) return;
 
     try {
-      inativarItem(id);
+      setAlterandoId(id);
+      await inativarItem(id);
       addToast({
         type: 'info',
         title: 'Item inativado',
@@ -33,7 +36,12 @@ export function PainelItensPage() {
     } catch (err) {
       if (err instanceof ApiClientError) {
         addToast({ type: 'error', title: 'Erro', description: err.response.message });
+      } else {
+        addToast({ type: 'error', title: 'Erro', description: 'Não foi possível inativar o item.' });
       }
+    } finally {
+      setAlterandoId(null);
+      itensQuery.refetch();
     }
   };
 
@@ -65,6 +73,8 @@ export function PainelItensPage() {
         <span className="text-xs text-slate-500 tabular-nums">{itens.length} itens listados</span>
       </div>
 
+      {itensQuery.loading && <p className="mb-4 text-sm text-slate-500">Carregando itens...</p>}
+      {itensQuery.error && <p role="alert" className="mb-4 text-sm text-red-700">{itensQuery.error.message}</p>}
       <div className="bg-white border border-slate-200 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-sm">
@@ -111,10 +121,11 @@ export function PainelItensPage() {
                       {item.ativo && (
                         <button
                           type="button"
+                          disabled={alterandoId === item.id}
                           onClick={() => handleInativar(item.id, item.nome)}
                           className="px-3 py-1.5 text-xs font-semibold text-red-700 border border-red-200 hover:bg-red-50 rounded-lg"
                         >
-                          Inativar
+                          {alterandoId === item.id ? 'Inativando...' : 'Inativar'}
                         </button>
                       )}
                     </div>

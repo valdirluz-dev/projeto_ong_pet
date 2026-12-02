@@ -8,6 +8,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
 import java.util.UUID;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.web.bind.annotation.RequestParam;
 
 @RestController
 @RequestMapping("/v1/itens")
@@ -27,13 +30,26 @@ public class ItemController {
     }
 
     @GetMapping
-    public List<Item> listar() {
-        return itemService.listar();
+    public List<Item> listar(
+            @RequestParam(defaultValue = "false") boolean incluirInativos,
+            Authentication authentication
+    ) {
+        if (incluirInativos) {
+            exigirGestor(authentication);
+        }
+        return itemService.listar(incluirInativos);
     }
 
     @GetMapping("/{id}")
-    public Item buscar(@PathVariable UUID id) {
-        return itemService.buscar(id);
+    public Item buscar(
+            @PathVariable UUID id,
+            @RequestParam(defaultValue = "false") boolean incluirInativos,
+            Authentication authentication
+    ) {
+        if (incluirInativos) {
+            exigirGestor(authentication);
+        }
+        return itemService.buscar(id, incluirInativos);
     }
 
     @PutMapping("/{id}")
@@ -47,5 +63,12 @@ public class ItemController {
     @PreAuthorize("hasRole('GESTOR_ONG')")
     public void desativar(@PathVariable UUID id) {
         itemService.desativar(id);
+    }
+
+    private void exigirGestor(Authentication authentication) {
+        if (authentication == null || authentication.getAuthorities().stream()
+                .noneMatch(authority -> authority.getAuthority().equals("ROLE_GESTOR_ONG"))) {
+            throw new AccessDeniedException("Apenas gestores podem consultar itens inativos.");
+        }
     }
 }

@@ -1,10 +1,11 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import { ArrowLeft, ArrowRight, CheckCircle2, Clock } from 'lucide-react';
 import { DoacaoStatusText } from '../components/StatusIndicator';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { StatusDoacao } from '../types/ongpet';
 import {
   formatDataHora,
@@ -23,20 +24,15 @@ export function DetalheDoacaoPage({
   painelMode?: boolean;
 }) {
   const { session, getDoacao, avancarStatusDoacao, requestConfirmation, addToast } = useOngPet();
-
-  let doacao = null;
-  let errorMsg: string | null = null;
-  try {
-    doacao = getDoacao(id);
-  } catch (err) {
-    if (err instanceof ApiClientError) {
-      errorMsg = err.response.message;
-    } else {
-      errorMsg = 'Não foi possível carregar os detalhes da doação.';
-    }
-  }
+  const doacaoQuery = useAsyncData(() => getDoacao(id), [getDoacao, id]);
+  const doacao = doacaoQuery.data;
+  const [submitting, setSubmitting] = useState(false);
 
   const backHref = painelMode ? '/painel/doacoes' : '/minhas-doacoes';
+
+  if (doacaoQuery.loading) {
+    return <p className="mx-auto max-w-xl px-4 py-14 text-center text-sm text-slate-500">Carregando doação...</p>;
+  }
 
   if (!doacao) {
     return (
@@ -44,7 +40,7 @@ export function DetalheDoacaoPage({
         <div className="bg-white border border-slate-200 rounded-xl p-8">
           <h1 className="text-xl font-bold text-[#0F2942]">Registro não encontrado</h1>
           <p className="text-sm text-slate-600 mt-2">
-            {errorMsg || 'Esta doação não existe ou não pertence à sua conta.'}
+            {doacaoQuery.error?.message || 'Esta doação não existe ou não pertence à sua conta.'}
           </p>
           <Link
             href={backHref}
@@ -77,7 +73,8 @@ export function DetalheDoacaoPage({
     if (!confirmed) return;
 
     try {
-      avancarStatusDoacao(doacao.id, proximoStatus);
+      setSubmitting(true);
+      await avancarStatusDoacao(doacao.id, proximoStatus);
       addToast({
         type: 'success',
         title: 'Status atualizado',
@@ -86,7 +83,11 @@ export function DetalheDoacaoPage({
     } catch (err) {
       if (err instanceof ApiClientError) {
         addToast({ type: 'error', title: 'Operação bloqueada', description: err.response.message });
+      } else {
+        addToast({ type: 'error', title: 'Erro', description: 'Não foi possível atualizar o status.' });
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -123,10 +124,11 @@ export function DetalheDoacaoPage({
             {isGestor && proximoStatus && (
               <button
                 type="button"
+                disabled={submitting}
                 onClick={handleAvancar}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap"
               >
-                Avançar para {formatStatusDoacao(proximoStatus)}
+                {submitting ? 'Atualizando...' : `Avançar para ${formatStatusDoacao(proximoStatus)}`}
                 <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
               </button>
             )}
@@ -198,16 +200,11 @@ export function DetalheDoacaoPage({
               >
                 <div>
                   <span className="font-semibold text-[#0F2942]">
-                    {h.statusAnterior
-                      ? `${formatStatusDoacao(h.statusAnterior)} → ${formatStatusDoacao(h.statusNovo)}`
-                      : `Criada como ${formatStatusDoacao(h.statusNovo)}`}
+                    {formatStatusDoacao(h.status)}
                   </span>
-                  <p className="text-xs text-slate-500 mt-0.5">
-                    Registrado por {isGestor ? h.alteradoPorNome : 'Equipe / Sistema ONG PET'}
-                  </p>
                 </div>
                 <span className="text-xs font-mono tabular-nums text-slate-600 shrink-0">
-                  {formatDataHora(h.dataAlteracao)}
+                  {formatDataHora(h.alteradoEm)}
                 </span>
               </li>
             ))}

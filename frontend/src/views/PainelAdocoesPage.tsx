@@ -1,22 +1,26 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useState } from 'react';
 import { Check, X } from 'lucide-react';
 import { PainelLayout } from '../components/PainelLayout';
 import { ResilientImage } from '../components/ResilientImage';
 import { AdocaoStatusText } from '../components/StatusIndicator';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import type { StatusAdocao } from '../types/ongpet';
 import { formatDataHora, shortUuid } from '../utils/formatters';
 
 export function PainelAdocoesPage() {
   const { session, listAdocoes, avaliarAdocao, requestConfirmation, addToast } = useOngPet();
   const [statusFilter, setStatusFilter] = useState<StatusAdocao | ''>('');
-
-  const adocoes = useMemo(() => {
-    if (session?.usuario.perfil !== 'GESTOR_ONG') return [];
-    return listAdocoes({ status: statusFilter || undefined, size: 50 }).content;
-  }, [session, listAdocoes, statusFilter]);
+  const [alterandoId, setAlterandoId] = useState<string | null>(null);
+  const adocoesQuery = useAsyncData(
+    () => session?.usuario.perfil === 'GESTOR_ONG'
+      ? listAdocoes({ status: statusFilter || undefined, size: 50 })
+      : Promise.resolve({ content: [], page: 0, size: 50, totalElements: 0, totalPages: 0 }),
+    [session, listAdocoes, statusFilter],
+  );
+  const adocoes = adocoesQuery.data?.content ?? [];
 
   const handleAvaliar = async (
     adocaoId: string,
@@ -36,8 +40,12 @@ export function PainelAdocoesPage() {
     });
     if (!confirmed) return;
 
+    const motivo = aprovar ? '' : window.prompt(`Motivo para reprovar a solicitação de ${animalNome}:`);
+    if (motivo === null) return;
+
     try {
-      avaliarAdocao(adocaoId, decisao);
+      setAlterandoId(adocaoId);
+      await avaliarAdocao(adocaoId, decisao, motivo);
       addToast({
         type: 'success',
         title: aprovar ? 'Adoção aprovada' : 'Solicitação reprovada',
@@ -48,7 +56,12 @@ export function PainelAdocoesPage() {
     } catch (err) {
       if (err instanceof ApiClientError) {
         addToast({ type: 'error', title: 'Erro na avaliação', description: err.response.message });
+      } else {
+        addToast({ type: 'error', title: 'Erro', description: 'Não foi possível atualizar a solicitação.' });
       }
+    } finally {
+      setAlterandoId(null);
+      adocoesQuery.refetch();
     }
   };
 
@@ -80,7 +93,11 @@ export function PainelAdocoesPage() {
         ))}
       </div>
 
-      {adocoes.length === 0 ? (
+      {adocoesQuery.loading ? (
+        <p className="mb-4 text-sm text-slate-500">Carregando solicitações...</p>
+      ) : adocoesQuery.error ? (
+        <p role="alert" className="mb-4 text-sm text-red-700">{adocoesQuery.error.message}</p>
+      ) : adocoes.length === 0 ? (
         <div className="bg-white border border-slate-200 rounded-xl p-10 text-center">
           <p className="text-sm font-semibold text-[#0F2942]">
             Nenhuma solicitação encontrada nesta visão
@@ -113,9 +130,6 @@ export function PainelAdocoesPage() {
                     <span aria-hidden="true">·</span>{' '}
                     <span className="tabular-nums">{formatDataHora(ad.dataSolicitacao)}</span>
                   </p>
-                  {ad.observacao && (
-                    <p className="mt-2 text-sm text-slate-700 leading-relaxed">{ad.observacao}</p>
-                  )}
                 </div>
               </div>
 
@@ -123,6 +137,7 @@ export function PainelAdocoesPage() {
                 <div className="flex items-center gap-2.5 shrink-0">
                   <button
                     type="button"
+                    disabled={alterandoId === ad.id}
                     onClick={() => handleAvaliar(ad.id, ad.animal.nome, 'REPROVADA')}
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-red-700 border border-red-200 bg-white hover:bg-red-50 rounded-lg whitespace-nowrap"
                   >
@@ -131,6 +146,7 @@ export function PainelAdocoesPage() {
                   </button>
                   <button
                     type="button"
+                    disabled={alterandoId === ad.id}
                     onClick={() => handleAvaliar(ad.id, ad.animal.nome, 'APROVADA')}
                     className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg whitespace-nowrap"
                   >

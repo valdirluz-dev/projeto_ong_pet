@@ -1,9 +1,10 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { AlertCircle, Lock, Plus, Trash2 } from 'lucide-react';
 import { ApiClientError, useOngPet } from '../context/OngPetContext';
 import { Link, useRouter } from '../context/RouterContext';
+import { useAsyncData } from '../hooks/useAsyncData';
 import { formatUnidade } from '../utils/formatters';
 
 interface LinhaDoacao {
@@ -17,7 +18,8 @@ export function RegistrarDoacaoPage() {
   const { query, navigate } = useRouter();
   const preselectedItemId = query.get('itemId') || '';
 
-  const itensAtivos = useMemo(() => listItens(false), [listItens]);
+  const itensQuery = useAsyncData(() => listItens(false), [listItens]);
+  const itensAtivos = useMemo(() => itensQuery.data ?? [], [itensQuery.data]);
 
   const [linhas, setLinhas] = useState<LinhaDoacao[]>(() => [
     {
@@ -27,6 +29,15 @@ export function RegistrarDoacaoPage() {
     },
   ]);
   const [erro, setErro] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (!linhas[0]?.itemId && itensAtivos[0]) {
+      setLinhas((current) => current.map((linha, index) =>
+        index === 0 ? { ...linha, itemId: itensAtivos[0].id } : linha,
+      ));
+    }
+  }, [itensAtivos, linhas]);
 
   if (!session) {
     return (
@@ -109,7 +120,8 @@ export function RegistrarDoacaoPage() {
     if (!confirmed) return;
 
     try {
-      const criada = registrarDoacao(payload);
+      setSubmitting(true);
+      const criada = await registrarDoacao(payload);
       addToast({
         type: 'success',
         title: 'Doação registrada',
@@ -123,6 +135,8 @@ export function RegistrarDoacaoPage() {
       } else {
         setErro('Erro ao registrar doação.');
       }
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -146,7 +160,11 @@ export function RegistrarDoacaoPage() {
           </div>
         )}
 
-        {itensAtivos.length === 0 ? (
+        {itensQuery.loading ? (
+          <p className="mt-6 text-sm text-slate-500">Carregando itens disponíveis...</p>
+        ) : itensQuery.error ? (
+          <p role="alert" className="mt-6 text-sm text-red-700">{itensQuery.error.message}</p>
+        ) : itensAtivos.length === 0 ? (
           <div className="mt-6 p-6 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-700">
             Não há itens ativos no catálogo de necessidades no momento.
           </div>
@@ -238,9 +256,10 @@ export function RegistrarDoacaoPage() {
                 </Link>
                 <button
                   type="submit"
+                  disabled={submitting}
                   className="px-5 py-2.5 text-sm font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-600"
                 >
-                  Registrar doação
+                  {submitting ? 'Registrando...' : 'Registrar doação'}
                 </button>
               </div>
             </div>

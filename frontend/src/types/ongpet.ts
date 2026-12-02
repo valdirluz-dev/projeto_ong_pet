@@ -10,15 +10,6 @@ export type StatusDoacao = 'RECEBIDA' | 'EM_TRIAGEM' | 'DISTRIBUIDA';
 
 export type UnidadeMedida = 'KG' | 'L' | 'UN';
 
-export interface Usuario {
-  id: string;
-  nome: string;
-  email: string;
-  senhaHash: string;
-  perfil: PerfilUsuario;
-  createdAt: string;
-}
-
 export interface UsuarioPublico {
   id: string;
   nome: string;
@@ -71,11 +62,8 @@ export interface ItemDoacao {
 export interface DoacaoHistorico {
   id: string;
   doacaoId: string;
-  statusAnterior: StatusDoacao | null;
-  statusNovo: StatusDoacao;
-  alteradoPorId: string;
-  alteradoPorNome: string;
-  dataAlteracao: string;
+  status: StatusDoacao;
+  alteradoEm: string;
 }
 
 export interface Doacao {
@@ -102,10 +90,10 @@ export interface Adocao {
     status: StatusAnimal;
     fotoPrincipal: string | null;
   };
-  observacao?: string;
   status: StatusAdocao;
   dataSolicitacao: string;
   dataDecisao?: string;
+  motivoReprovacao?: string;
 }
 
 export interface ApiFieldError {
