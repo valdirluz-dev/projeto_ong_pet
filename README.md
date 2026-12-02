@@ -22,7 +22,9 @@ API REST centralizada para gestão de ONGs de proteção animal. O projeto permi
 - [ ] Gestão de animais (`animal`)
 - [ ] Gestão de itens necessários (`item`)
 - [ ] Registro de doações e seus itens (`doacao`, `item_doacao`)
-- [ ] Solicitações de adoção (`adocao`)
+- [x] Aprovar/reprovar solicitações de adoção (`adocao`) — apenas `GESTOR_ONG`
+- [x] Cadastro de ficha médica do animal com até 5 fotos (`fichamedica`) — apenas `GESTOR_ONG`
+- [ ] Criar solicitações de adoção (apoiador) e CRUD de animais
 
 ## 🛠️ Tecnologias
 
@@ -143,6 +145,28 @@ A resposta contém `accessToken`, `refreshToken`, `tokenType`, `expiresIn` e os 
 | Access token | 30 minutos |
 | Refresh token | 7 dias |
 
+## 🐶 Endpoints do gestor (perfil `GESTOR_ONG`)
+
+| Método | Rota | Descrição |
+| --- | --- | --- |
+| `PATCH` | `/v1/adocoes/{id}/aprovar` | Aprova a solicitação pendente; o animal passa a `ADOTADO` |
+| `PATCH` | `/v1/adocoes/{id}/reprovar` | Reprova a solicitação pendente. Corpo opcional: `{"motivo": "..."}` |
+| `POST` | `/v1/animais/{animalId}/fichas-medicas` | Cadastra ficha médica (`multipart/form-data`) |
+| `GET` | `/v1/animais/{animalId}/fichas-medicas/{fichaId}/fotos/{fotoId}` | Baixa uma foto da ficha |
+
+Regras da adoção: só solicitações `PENDENTE` podem ser decididas (senão `409`); aprovar falha com `409` se o animal já foi adotado; ao reprovar, um animal `EM_PROCESSO` sem outras pendências volta a `DISPONIVEL`.
+
+Ficha médica: partes `dados` (JSON, `application/json`) e `fotos` (0 a 5 arquivos JPEG/PNG/WEBP, até 5 MB cada; o formato é validado pelo conteúdo do arquivo).
+
+```bash
+curl -X POST http://localhost:8080/api/v1/animais/$ANIMAL_ID/fichas-medicas \
+  -H "Authorization: Bearer $TOKEN" \
+  -F 'dados={"dataAtendimento":"2026-11-30","veterinario":"Dra. Ana","castrado":true,"vermifugado":true,"vacinas":"V10","diagnostico":"Saudável"};type=application/json' \
+  -F 'fotos=@foto1.jpg' -F 'fotos=@foto2.png'
+```
+
+As fotos ficam em disco, no diretório definido por `FOTOS_DIR` (padrão `./uploads/fichas-medicas`).
+
 ## 🗄️ Modelo de dados
 
 As tabelas são criadas pelas migrações em `src/main/resources/db/migration`:
@@ -154,6 +178,7 @@ As tabelas são criadas pelas migrações em `src/main/resources/db/migration`:
 | `item` | Itens necessários para a ONG, com quantidade necessária e unidade de medida |
 | `doacao` | Doações feitas por um usuário (`RECEBIDA`, `EM_TRIAGEM`, `DISTRIBUIDA`) |
 | `item_doacao` | Itens e quantidades de cada doação |
+| `ficha_medica` / `ficha_medica_foto` | Fichas médicas do animal e suas fotos (máx. 5 por ficha, garantido por constraint) |
 | `adocao` | Solicitações de adoção de um animal por um usuário (`PENDENTE`, `APROVADA`, `REPROVADA`) |
 
 ## 🧪 Testes

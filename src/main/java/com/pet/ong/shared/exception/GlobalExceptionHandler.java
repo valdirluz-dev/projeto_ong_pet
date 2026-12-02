@@ -14,6 +14,8 @@ import com.pet.ong.usuario.exception.CodigoConviteInvalidoException;
 import com.pet.ong.usuario.exception.CodigoConviteObrigatorioException;
 import com.pet.ong.usuario.exception.EmailJaCadastradoException;
 
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
+
 import java.time.Instant;
 import java.util.List;
 
@@ -146,5 +148,45 @@ public class GlobalExceptionHandler {
         );
 
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
+    }
+
+    @ExceptionHandler(RecursoNaoEncontradoException.class)
+    public ResponseEntity<ApiErrorResponse> handleRecursoNaoEncontrado(
+            RecursoNaoEncontradoException ex,
+            HttpServletRequest request) {
+
+        return erro(HttpStatus.NOT_FOUND, "NOT_FOUND", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(ConflitoNegocioException.class)
+    public ResponseEntity<ApiErrorResponse> handleConflitoNegocio(
+            ConflitoNegocioException ex,
+            HttpServletRequest request) {
+
+        return erro(HttpStatus.CONFLICT, "CONFLICT", ex.getMessage(), request);
+    }
+
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiErrorResponse> handleUploadMuitoGrande(
+            MaxUploadSizeExceededException ex,
+            HttpServletRequest request) {
+
+        return erro(HttpStatus.valueOf(413), "PAYLOAD_TOO_LARGE",
+                "Arquivo muito grande. Cada foto pode ter no máximo 5 MB.", request);
+    }
+
+    private ResponseEntity<ApiErrorResponse> erro(
+            HttpStatus status, String codigo, String mensagem, HttpServletRequest request) {
+
+        ApiErrorResponse response = new ApiErrorResponse(
+                Instant.now(),
+                status.value(),
+                codigo,
+                mensagem,
+                request.getRequestURI(),
+                List.of()
+        );
+
+        return ResponseEntity.status(status).body(response);
     }
 }
