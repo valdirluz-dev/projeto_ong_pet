@@ -32,6 +32,34 @@ public class AdocaoService {
         this.usuarioRepository = usuarioRepository;
     }
 
+
+    @Transactional
+    public AdocaoResponse solicitar(UUID animalId, String emailAdotante) {
+        Usuario adotante = usuarioRepository.findByEmail(emailAdotante)
+                .orElseThrow(CredenciaisInvalidasException::new);
+
+        if (adotante.getPerfil() != PerfilUsuario.APOIADOR) {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Apenas apoiadores podem solicitar adoção.");
+        }
+
+        Animal animal = animalRepository.findWithLockById(animalId)
+                .orElseThrow(() -> new RecursoNaoEncontradoException(
+                        "Animal não encontrado."));
+
+        if (animal.getStatus() != StatusAnimal.DISPONIVEL) {
+            throw new ConflitoNegocioException(
+                    "Este animal não está disponível para adoção.");
+        }
+
+        animal.setStatus(StatusAnimal.EM_PROCESSO);
+
+        Adocao adocao = new Adocao(adotante, animal);
+        Adocao salva = adocaoRepository.save(adocao);
+
+        return AdocaoResponse.de(salva);
+    }
+
     /**
      * Aprova a solicitação: ela passa a APROVADA e o animal passa a ADOTADO.
      * Outras solicitações pendentes do mesmo animal não são alteradas

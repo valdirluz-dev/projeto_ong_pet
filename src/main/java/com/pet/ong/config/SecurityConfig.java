@@ -46,17 +46,20 @@ public class SecurityConfig {
                                 HttpMethod.GET,
                                 "/v1/animais",
                                 "/v1/animais/*",
-                                "/v1/auth/cadastro",
-                                "/v1/auth/login",
-                                "/v1/auth/refresh",
-                                "/error",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**"
-
                         ).permitAll()
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/v1/auth/cadastro",
+                                "/v1/auth/login",
+                                "/v1/auth/refresh"
+                        ).permitAll()
+                        .requestMatchers("/error").permitAll()
                         .anyRequest().authenticated()
                 )
+
                 .exceptionHandling(exception -> exception
                         .authenticationEntryPoint(authenticationEntryPoint)
                         .accessDeniedHandler(accessDeniedHandler)
