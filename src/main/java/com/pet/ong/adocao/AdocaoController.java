@@ -36,6 +36,15 @@ public class AdocaoController {
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
 
+    @GetMapping
+    @PreAuthorize("hasAnyRole('APOIADOR', 'GESTOR_ONG')")
+    public ResponseEntity<java.util.List<AdocaoResponse>> listar(
+            Authentication authentication
+    ) {
+        return ResponseEntity.ok(
+                adocaoService.listar(authentication.getName()));
+    }
+
     @PatchMapping("/{id}/aprovar")
     @PreAuthorize("hasRole('GESTOR_ONG')")
     public ResponseEntity<AdocaoResponse> aprovar(

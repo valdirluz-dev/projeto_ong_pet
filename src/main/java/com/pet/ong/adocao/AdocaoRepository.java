@@ -12,5 +12,9 @@ public interface AdocaoRepository extends JpaRepository<Adocao, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Adocao> findWithLockById(UUID id);
 
+    java.util.List<Adocao> findByAdotanteEmailOrderByDataSolicitacaoDesc(String email);
+
+    java.util.List<Adocao> findAllByOrderByDataSolicitacaoDesc();
+
     boolean existsByAnimalIdAndStatus(UUID animalId, StatusAdocao status);
 }

@@ -102,6 +102,28 @@ public class AdocaoService {
         return AdocaoResponse.de(adocao);
     }
 
+    @Transactional(readOnly = true)
+    public java.util.List<AdocaoResponse> listar(String email) {
+        Usuario usuario = usuarioRepository.findByEmail(email)
+                .orElseThrow(CredenciaisInvalidasException::new);
+
+        java.util.List<Adocao> adocoes;
+
+        if (usuario.getPerfil() == PerfilUsuario.APOIADOR) {
+            adocoes = adocaoRepository
+                    .findByAdotanteEmailOrderByDataSolicitacaoDesc(email);
+        } else if (usuario.getPerfil() == PerfilUsuario.GESTOR_ONG) {
+            adocoes = adocaoRepository.findAllByOrderByDataSolicitacaoDesc();
+        } else {
+            throw new org.springframework.security.access.AccessDeniedException(
+                    "Perfil sem permissão para consultar adoções.");
+        }
+
+        return adocoes.stream()
+                .map(AdocaoResponse::de)
+                .toList();
+    }
+
     private Usuario buscarGestor(String email) {
         Usuario usuario = usuarioRepository.findByEmail(email)
                 .orElseThrow(CredenciaisInvalidasException::new);
